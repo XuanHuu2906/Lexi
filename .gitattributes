@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Exclude legacy NestJS v1 prototype and markdown specs from GitHub Linguist bar
+backend/** linguist-vendored
+docs/** linguist-documentation
+plans/** linguist-documentation
+*.md linguist-documentation
