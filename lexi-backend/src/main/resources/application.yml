@@ -37,3 +37,7 @@ lexi:
       region: ${AZURE_SPEECH_REGION:}
       connect-timeout: 5s
       timeout: 15s
+  notifications:
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    reminders-enabled: ${REMINDERS_ENABLED:false}
+    backfill-window-minutes: ${REMINDER_BACKFILL_MINUTES:30}

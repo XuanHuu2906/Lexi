@@ -19,4 +19,8 @@ public interface PushSubscriptionRepository
     );
 
     boolean existsByEndpoint(String endpoint);
+
+    long deleteByUser_IdAndEndpoint(String userId, String endpoint);
+
+    void deleteByEndpoint(String endpoint);
 }
