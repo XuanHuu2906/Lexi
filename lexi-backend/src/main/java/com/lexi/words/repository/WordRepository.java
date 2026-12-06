@@ -3,11 +3,13 @@ package com.lexi.words.repository;
 
 import com.lexi.words.domain.Word;
 
+import java.util.Collection;
 import java.util.List;
 import java.time.LocalDateTime;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.Optional;
@@ -60,4 +62,22 @@ public interface WordRepository
   List<Word> findFlashcardsCreatedSince(
       @Param("userId") String userId,
       @Param("startUtc") LocalDateTime startUtc);
+
+  List<Word> findAllByUser_IdOrderByCreatedAtDescIdDesc(String userId);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("""
+      UPDATE Word w
+      SET w.quizzedInCycle = false
+      WHERE w.user.id = :userId
+      """)
+  int resetQuizzedInCycleByUserId(@Param("userId") String userId);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("""
+      UPDATE Word w
+      SET w.quizzedInCycle = true
+      WHERE w.id IN :ids
+      """)
+  int markQuizzedInCycleByIds(@Param("ids") Collection<String> ids);
 }
