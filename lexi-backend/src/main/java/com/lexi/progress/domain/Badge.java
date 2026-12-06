@@ -69,6 +69,22 @@ public class Badge {
         return name;
     }
 
+    public String getDescription() {
+        return description;
+    }
+
+    public String getCondition() {
+        return condition;
+    }
+
+    public String getIcon() {
+        return icon;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
     public List<UserBadge> getUserBadges() {
         return List.copyOf(userBadges);
     }
