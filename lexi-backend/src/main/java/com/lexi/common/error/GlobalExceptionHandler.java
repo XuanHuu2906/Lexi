@@ -248,4 +248,83 @@ public class GlobalExceptionHandler {
             request.getRequestURI(),
             Instant.now(clock)));
   }
+
+  @ExceptionHandler(com.lexi.ai.error.AiRateLimitException.class)
+  public ResponseEntity<ApiErrorResponse> handleAiRateLimit(
+      com.lexi.ai.error.AiRateLimitException ex,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.TOO_MANY_REQUESTS)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.TOO_MANY_REQUESTS.value(),
+            ex.getMessage(),
+            HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
+  @ExceptionHandler(com.lexi.ai.error.AiConfigurationException.class)
+  public ResponseEntity<ApiErrorResponse> handleAiConfiguration(
+      com.lexi.ai.error.AiConfigurationException ex,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.SERVICE_UNAVAILABLE)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.SERVICE_UNAVAILABLE.value(),
+            ex.getMessage(),
+            HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
+  @ExceptionHandler(com.lexi.ai.error.AiTimeoutException.class)
+  public ResponseEntity<ApiErrorResponse> handleAiTimeout(
+      com.lexi.ai.error.AiTimeoutException ex,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.GATEWAY_TIMEOUT)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.GATEWAY_TIMEOUT.value(),
+            ex.getMessage(),
+            HttpStatus.GATEWAY_TIMEOUT.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
+  @ExceptionHandler(com.lexi.ai.error.AiMalformedResponseException.class)
+  public ResponseEntity<ApiErrorResponse> handleAiMalformedResponse(
+      com.lexi.ai.error.AiMalformedResponseException ex,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.BAD_GATEWAY)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.BAD_GATEWAY.value(),
+            ex.getMessage(),
+            HttpStatus.BAD_GATEWAY.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
+  @ExceptionHandler(com.lexi.ai.error.AiProviderException.class)
+  public ResponseEntity<ApiErrorResponse> handleAiProviderError(
+      com.lexi.ai.error.AiProviderException ex,
+      HttpServletRequest request) {
+    HttpStatus status = HttpStatus.resolve(ex.getStatusCode());
+    if (status == null) {
+      status = HttpStatus.BAD_GATEWAY;
+    }
+    return ResponseEntity
+        .status(status)
+        .body(new ApiErrorResponse(
+            false,
+            status.value(),
+            ex.getMessage(),
+            status.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
 }

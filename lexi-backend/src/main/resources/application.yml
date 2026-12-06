@@ -4,11 +4,11 @@ spring:
 
   profiles:
     default: dev
-    
+
   jackson:
     deserialization:
       fail-on-unknown-properties: true
-  
+
   flyway:
     enabled: false
 server:
@@ -17,3 +17,12 @@ server:
 logging:
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [requestId=%X{requestId}] %logger{36} - %msg%n"
+
+lexi:
+  ai:
+    adapter: ${AI_ADAPTER:fake}
+    base-url: "https://api.deepseek.com"
+    model: "deepseek-chat"
+    connect-timeout: 5s
+    timeout: 45s
+    max-retries: 2

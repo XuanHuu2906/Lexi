@@ -24,6 +24,9 @@ class ConfigurationPropertiesTest {
     @Autowired
     private DatabaseProperties databaseProperties;
 
+    @Autowired
+    private AiProperties aiProperties;
+
     @Test
     void shouldBindSecurityProperties() {
         assertThat(securityProperties.jwtSecret())
@@ -48,5 +51,15 @@ class ConfigurationPropertiesTest {
                 .isEqualTo(
                         "jdbc:postgresql://localhost:5432/lexi_test"
                 );
+    }
+
+    @Test
+    void shouldBindAiProperties() {
+        assertThat(aiProperties.adapter()).isEqualTo("fake");
+        assertThat(aiProperties.baseUrl()).isEqualTo("https://api.deepseek.com");
+        assertThat(aiProperties.model()).isEqualTo("deepseek-chat");
+        assertThat(aiProperties.connectTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(aiProperties.timeout()).isEqualTo(Duration.ofSeconds(45));
+        assertThat(aiProperties.maxRetries()).isEqualTo(2);
     }
 }
