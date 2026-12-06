@@ -100,11 +100,36 @@ public class ConversationLog {
         return id;
     }
 
+    public String getScenario() {
+        return scenario;
+    }
+
     public JsonNode getTranscript() {
         return transcript;
     }
 
+    public String getFeedback() {
+        return feedback;
+    }
+
     public ConversationStatus getStatus() {
         return status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void complete(String summaryJson, LocalDateTime completedAt) {
+        if (this.status == ConversationStatus.COMPLETED) {
+            throw new IllegalStateException("This conversation has already ended");
+        }
+        this.status = ConversationStatus.COMPLETED;
+        this.feedback = summaryJson;
+        this.updatedAt = completedAt;
     }
 }

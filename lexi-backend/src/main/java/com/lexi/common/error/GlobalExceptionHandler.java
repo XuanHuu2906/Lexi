@@ -106,6 +106,21 @@ public class GlobalExceptionHandler {
             Instant.now(clock)));
   }
 
+  @ExceptionHandler(ConflictException.class)
+  public ResponseEntity<ApiErrorResponse> handleConflict(
+      ConflictException exception,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.CONFLICT)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.CONFLICT.value(),
+            exception.getMessage(),
+            HttpStatus.CONFLICT.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<ApiErrorResponse> handleNotFound(
       ResourceNotFoundException exception,

@@ -113,8 +113,22 @@ public class ChatThread {
         }
     }
 
+    public void updateTitle(String newTitle, LocalDateTime now) {
+        if (newTitle == null || newTitle.isBlank() || newTitle.length() > 200) {
+            throw new IllegalArgumentException(
+                    "Chat title must contain 1-200 characters"
+            );
+        }
+        this.title = newTitle;
+        this.updatedAt = now;
+    }
+
     public String getId() {
         return id;
+    }
+
+    public String getTitle() {
+        return title;
     }
 
     public JsonNode getMessages() {
@@ -123,5 +137,13 @@ public class ChatThread {
 
     public ChatKind getKind() {
         return kind;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
     }
 }
