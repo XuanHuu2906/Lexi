@@ -11,6 +11,11 @@ spring:
 
   flyway:
     enabled: false
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 server:
   port: 8080
 
@@ -26,3 +31,9 @@ lexi:
     connect-timeout: 5s
     timeout: 45s
     max-retries: 2
+  azure:
+    speech:
+      key: ${AZURE_SPEECH_KEY:}
+      region: ${AZURE_SPEECH_REGION:}
+      connect-timeout: 5s
+      timeout: 15s

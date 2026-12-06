@@ -121,6 +121,51 @@ public class GlobalExceptionHandler {
             Instant.now(clock)));
   }
 
+  @ExceptionHandler(UnprocessableEntityException.class)
+  public ResponseEntity<ApiErrorResponse> handleUnprocessableEntity(
+      UnprocessableEntityException exception,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.UNPROCESSABLE_CONTENT)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.UNPROCESSABLE_CONTENT.value(),
+            exception.getMessage(),
+            HttpStatus.UNPROCESSABLE_CONTENT.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
+  @ExceptionHandler(ServiceUnavailableException.class)
+  public ResponseEntity<ApiErrorResponse> handleServiceUnavailable(
+      ServiceUnavailableException exception,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.SERVICE_UNAVAILABLE)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.SERVICE_UNAVAILABLE.value(),
+            exception.getMessage(),
+            HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
+  @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+  public ResponseEntity<ApiErrorResponse> handleMaxUploadSize(
+      org.springframework.web.multipart.MaxUploadSizeExceededException exception,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.CONTENT_TOO_LARGE)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.CONTENT_TOO_LARGE.value(),
+            "Uploaded file exceeds maximum allowed size (5 MiB)",
+            HttpStatus.CONTENT_TOO_LARGE.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<ApiErrorResponse> handleNotFound(
       ResourceNotFoundException exception,
