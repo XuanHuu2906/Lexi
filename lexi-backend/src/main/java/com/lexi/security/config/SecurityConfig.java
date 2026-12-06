@@ -80,6 +80,12 @@ public class SecurityConfig {
                 "/auth/logout")
             .permitAll()
 
+            .requestMatchers(
+                HttpMethod.POST,
+                "/words/lookup",
+                "/words/lookup-batch")
+            .permitAll()
+
             // Mặc định: mọi endpoint khác cần xác thực
             .anyRequest().authenticated())
 

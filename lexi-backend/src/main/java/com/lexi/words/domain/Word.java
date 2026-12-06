@@ -139,6 +139,21 @@ public class Word {
     this.updatedAt = now;
   }
 
+  public boolean replaceSynonymsIfEmpty(
+      List<String> newSynonyms,
+      LocalDateTime now) {
+    Objects.requireNonNull(newSynonyms);
+    Objects.requireNonNull(now);
+
+    if (!this.synonyms.isEmpty() || newSynonyms.isEmpty()) {
+      return false;
+    }
+
+    this.synonyms = new ArrayList<>(newSynonyms);
+    this.updatedAt = now;
+    return true;
+  }
+
   public List<String> getExamples() {
     return new ArrayList<>(examples);
   }
