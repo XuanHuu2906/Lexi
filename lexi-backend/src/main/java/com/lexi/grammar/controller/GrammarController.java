@@ -1,9 +1,10 @@
-
 package com.lexi.grammar.controller;
 
 import com.lexi.common.api.ApiResponse;
 import com.lexi.common.api.PageResponse;
+import com.lexi.grammar.ai.GrammarPreviewResult;
 import com.lexi.grammar.dto.*;
+import com.lexi.grammar.service.GrammarAiWorkflowService;
 import com.lexi.grammar.service.GrammarService;
 import com.lexi.security.jwt.CurrentUser;
 
@@ -19,9 +20,24 @@ import org.springframework.web.bind.annotation.*;
 public class GrammarController {
 
     private final GrammarService grammarService;
+    private final GrammarAiWorkflowService grammarAiWorkflowService;
 
-    public GrammarController(GrammarService grammarService) {
+    public GrammarController(
+        GrammarService grammarService,
+        GrammarAiWorkflowService grammarAiWorkflowService
+    ) {
         this.grammarService = grammarService;
+        this.grammarAiWorkflowService = grammarAiWorkflowService;
+    }
+
+    @PostMapping("/preview")
+    public ResponseEntity<ApiResponse<GrammarPreviewResult>> preview(
+        @Valid @RequestBody PreviewGrammarRequest request
+    ) {
+        GrammarPreviewResult result = grammarAiWorkflowService.preview(request.rule());
+        return ResponseEntity
+            .status(HttpStatus.CREATED)
+            .body(ApiResponse.success(result));
     }
 
     @PostMapping
@@ -84,5 +100,22 @@ public class GrammarController {
         return ApiResponse.success(
             new DeleteGrammarResponse(true)
         );
+    }
+
+    @PostMapping("/{id}/examples")
+    public ResponseEntity<ApiResponse<GenerateGrammarExamplesResponse>> generateExamples(
+        @AuthenticationPrincipal CurrentUser currentUser,
+        @PathVariable String id,
+        @Valid @RequestBody(required = false) GenerateGrammarExamplesRequest request
+    ) {
+        GenerateGrammarExamplesResponse result = grammarAiWorkflowService.generateExamples(
+            currentUser.userId(),
+            id,
+            request
+        );
+
+        return ResponseEntity
+            .status(HttpStatus.CREATED)
+            .body(ApiResponse.success(result));
     }
 }

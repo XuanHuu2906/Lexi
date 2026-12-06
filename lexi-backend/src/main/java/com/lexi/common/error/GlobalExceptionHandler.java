@@ -91,6 +91,21 @@ public class GlobalExceptionHandler {
         .body(response);
   }
 
+  @ExceptionHandler(BadRequestException.class)
+  public ResponseEntity<ApiErrorResponse> handleBadRequest(
+      BadRequestException exception,
+      HttpServletRequest request) {
+    return ResponseEntity
+        .status(HttpStatus.BAD_REQUEST)
+        .body(new ApiErrorResponse(
+            false,
+            HttpStatus.BAD_REQUEST.value(),
+            exception.getMessage(),
+            HttpStatus.BAD_REQUEST.getReasonPhrase(),
+            request.getRequestURI(),
+            Instant.now(clock)));
+  }
+
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<ApiErrorResponse> handleNotFound(
       ResourceNotFoundException exception,
