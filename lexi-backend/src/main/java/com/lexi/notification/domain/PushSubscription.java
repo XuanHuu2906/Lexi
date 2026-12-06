@@ -95,4 +95,13 @@ public class PushSubscription {
         this.p256dh = requireText(newP256dh);
         this.auth = requireText(newAuth);
     }
+
+    public void reassign(
+        User newUser,
+        String newP256dh,
+        String newAuth
+    ) {
+        this.user = Objects.requireNonNull(newUser);
+        refreshKeys(newP256dh, newAuth);
+    }
 }

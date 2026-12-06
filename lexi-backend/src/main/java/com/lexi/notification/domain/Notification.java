@@ -47,10 +47,20 @@ public class Notification {
             String content,
             LocalDateTime sentAt
     ) {
+        this(id, user, content, NotificationType.SYSTEM, sentAt);
+    }
+
+    public Notification(
+            String id,
+            User user,
+            String content,
+            NotificationType type,
+            LocalDateTime sentAt
+    ) {
         this.id = id;
         this.user = user;
         this.content = content;
-        this.type = NotificationType.SYSTEM;
+        this.type = type != null ? type : NotificationType.SYSTEM;
         this.read = false;
         this.sentAt = sentAt;
     }
@@ -59,11 +69,27 @@ public class Notification {
         return id;
     }
 
+    public User getUser() {
+        return user;
+    }
+
     public NotificationType getType() {
         return type;
     }
 
     public String getContent() {
         return content;
+    }
+
+    public boolean isRead() {
+        return read;
+    }
+
+    public LocalDateTime getSentAt() {
+        return sentAt;
+    }
+
+    public void markRead() {
+        this.read = true;
     }
 }
