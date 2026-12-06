@@ -1,201 +1,125 @@
-# Lexi Backend
+# Lexi Backend (Java / Spring Boot)
 
-Backend của dự án Lexi, được xây dựng bằng Java và Spring Boot. Phiên bản hiện tại cung cấp nền tảng REST API: kiểm tra trạng thái ứng dụng, định dạng phản hồi, xử lý lỗi tập trung, validation và log theo request ID.
+Backend REST API của nền tảng học tiếng Anh **Lexi**, được xây dựng lại theo kiến trúc **Modular Monolith** bằng **Java 21 + Spring Boot 4.1.1 + PostgreSQL 17 + Flyway**, tương thích ngược hoàn toàn với contract HTTP/DB của phiên bản NestJS/Prisma cũ và bổ sung các cải tiến về concurrency, transaction safety, runtime AI schema validation, timezone streak và idempotent reminders.
 
-## Công nghệ
+## Công nghệ chính
 
-| Thành phần | Công nghệ / phiên bản trong dự án |
+| Thành phần | Công nghệ |
 | --- | --- |
-| Ngôn ngữ | Java 21 |
-| Framework | Spring Boot 4.1.1 |
-| HTTP API | Spring Web MVC |
-| Validation | Jakarta Bean Validation qua Spring Boot Validation |
-| Theo dõi ứng dụng | Spring Boot Actuator |
-| Build | Maven Wrapper, Maven 3.9.16 |
-| Kiểm thử | JUnit Jupiter, Spring Boot Test, MockMvc, AssertJ |
+| Ngôn ngữ & Framework | Java 21, Spring Boot 4.1.1 (Web MVC, Security, Data JPA, Validation, Actuator) |
+| Cơ sở dữ liệu & Migration | PostgreSQL 17, Flyway (`V1`–`V10`), Hibernate 7 |
+| Xác thực & Bảo mật | HS256 JWT + HttpOnly Cookie + Double-submit CSRF (`X-CSRF-Token`) + Refresh Token Rotation & Reuse Detection + Account Lockout |
+| AI Platform | Internal `AiGateway` + `DeepSeekAiAdapter` (`RestClient`) + `AiSchemaValidator` (Jakarta Validation + Domain Invariants) + `TwoPhaseAiWorkflow` |
+| Speech / Pronunciation | `WavParser` (16 kHz mono 16-bit PCM, ≤ 5 MiB, ≤ 60s) + `AzureSpeechRestAdapter` + LLM text fallback |
+| Observability | `X-Request-ID` MDC logging, Spring Actuator liveness/readiness probes, Micrometer AI latency/error metrics, graceful shutdown |
+| Kiểm thử | JUnit 5, MockMvc, Testcontainers (PostgreSQL 17), JDK `HttpServer` mock provider |
 
-## Chức năng hiện có
+## Kiến trúc tổng quan
 
-- API `GET /health` trả về trạng thái và thời gian UTC.
-- Kiểu phản hồi thành công `ApiResponse<T>` và phản hồi lỗi `ApiErrorResponse`.
-- Xử lý lỗi validation, JSON không hợp lệ, `ResourceNotFoundException` và lỗi ngoài dự kiến.
-- Từ chối thuộc tính JSON không được khai báo trong DTO.
-- Nhận hoặc tạo `X-Request-ID`, trả lại qua response header và đưa vào log.
-- Cấu hình riêng cho các profile `dev`, `test`, `prod`, có kiểm tra tính hợp lệ khi khởi động.
-
-**Trạng thái tích hợp:** JWT, CORS và database hiện mới có các lớp đọc cấu hình. Dự án chưa triển khai xác thực JWT, áp dụng chính sách CORS hay kết nối cơ sở dữ liệu; chưa có dependency JDBC/JPA hoặc PostgreSQL driver. Bạn có thể chạy phiên bản hiện tại mà không cần cài PostgreSQL.
-
-## Yêu cầu
-
-- Cài JDK 21 và cấu hình `JAVA_HOME` trỏ đến thư mục JDK.
-- Có kết nối Internet trong lần chạy đầu để Maven Wrapper tải Maven và các dependency.
-
-Dự án đã kèm Maven Wrapper nên không bắt buộc cài Maven riêng. Chạy các lệnh bên dưới tại thư mục gốc `lexi-backend`.
-
-## Chạy ứng dụng
-
-### Windows (PowerShell)
-
-```powershell
-.\mvnw.cmd spring-boot:run
+```mermaid
+flowchart LR
+    Client["Web / iOS Client"] --> Filter["RequestIdFilter + SecurityFilterChain (JWT + CSRF)"]
+    Filter --> Controllers["REST Controllers (auth, users, words, grammar, review, quiz, conversation, chat, skills, progress, notifications, admin)"]
+    Controllers --> Services["Domain Services + TwoPhaseAiWorkflow"]
+    Services --> PG[("PostgreSQL 17 (Flyway V1-V10)")]
+    Services --> AiGateway["AiGateway (Provider-independent)"]
+    AiGateway --> DeepSeek["DeepSeekAiAdapter / FakeAiGateway"]
+    Services --> Speech["PronunciationAssessor (AzureSpeechRestAdapter)"]
 ```
 
-### Linux / macOS
+### AI Two-Phase Workflow (Không giữ DB transaction khi gọi AI)
 
-```bash
-sh ./mvnw spring-boot:run
+```mermaid
+sequenceDiagram
+    participant C as Controller
+    participant W as TwoPhaseAiWorkflow
+    participant DB as PostgreSQL
+    participant AI as AiGateway + AiSchemaValidator
+
+    C->>W: execute(prepare, callAi, finalize)
+    W->>DB: Short Tx 1 (read/validate/reserve) & COMMIT
+    W->>AI: HTTP call (no DB connection / no lock held)
+    AI-->>W: Validated DTO or controlled error (429/502/503/504)
+    W->>DB: Short Tx 2 (persist / conditional update) & COMMIT
 ```
 
-Ứng dụng mặc định dùng profile `dev` và lắng nghe tại `http://localhost:8080`.
+### Reminder Delivery & Idempotency
 
-Kiểm tra bằng PowerShell:
-
-```powershell
-Invoke-RestMethod -Uri http://localhost:8080/health
+```mermaid
+flowchart TD
+    Sched["ReminderScheduler (optional, per minute)"] --> Sweep["ReminderDispatcherService.sweepDueReminders"]
+    Sweep --> Win["ReminderWindowEvaluator (Setting.timeZone + 30m backfill)"]
+    Win --> Claim["INSERT INTO reminder_deliveries ON CONFLICT (userId, localDate, reminderType) DO NOTHING"]
+    Claim -->|Claimed| InApp["Create In-App Notification"]
+    InApp --> Push["PushChannel (auto-delete on 404/410)"]
+    InApp --> Email["EmailChannel"]
+    Push --> Outcome["Record per-channel outcomes"]
+    Email --> Outcome
 ```
 
-Hoặc bằng curl trên Linux / macOS:
+## Các module API đã hoàn thiện
 
-```bash
-curl -i http://localhost:8080/health
-```
-
-Ví dụ response body (`timestamp` thay đổi theo thời điểm gọi):
-
-```json
-{
-  "success": true,
-  "data": {
-    "status": "ok",
-    "timestamp": "2026-10-03T00:00:00Z"
-  }
-}
-```
-
-## Cấu hình môi trường
-
-| File | Vai trò |
-| --- | --- |
-| `src/main/resources/application.yml` | Cấu hình chung, cổng HTTP, profile mặc định và định dạng log |
-| `src/main/resources/application-dev.yml` | Giá trị mặc định để phát triển trên máy cá nhân |
-| `src/main/resources/application-test.yml` | Giá trị cố định cho kiểm thử |
-| `src/main/resources/application-prod.yml` | Đọc cấu hình triển khai từ biến môi trường |
-
-| Biến môi trường | Mặc định ở `dev` | Ý nghĩa |
+| Module | Endpoints chính | Điểm nổi bật |
 | --- | --- | --- |
-| `SPRING_PROFILES_ACTIVE` | `dev` khi không chọn profile | Chọn profile hoạt động |
+| Health & Probes | `GET /health`, `GET /actuator/health/liveness`, `GET /actuator/health/readiness` | Graceful shutdown (`20s`), Micrometer metrics |
+| Auth & Session | `POST /auth/register`, `/login`, `/refresh`, `/logout` | Lockout 5 lần/15m, refresh rotation + reuse detection |
+| Users & Settings | `GET /users/me`, `PATCH /users/me/settings`, `DELETE /users/me` | Validate IANA `timeZone`, `CefrLevel`, `TtsVoice` |
+| Words & Smart Input | `CRUD /words`, `POST /words/lookup`, `/lookup-batch`, `/verify`, `/quick-add`, `/{id}/examples`, `POST /smart-input/classify` | Guest-public lookup, TOEIC parser & tagging, partial-failure batch |
+| Grammar | `CRUD /grammar`, `POST /grammar/preview`, `/{id}/examples` | Ownership enforcement, two-phase example append |
+| SRS & Flashcards | `GET /review/due`, `GET /review/flashcards`, `POST /review/answer` | SM-2 thuần, row lock `FOR NO KEY UPDATE`, idempotency key (`V9`) |
+| Quiz | `POST /quiz/generate`, `GET /quiz/latest`, `GET /quiz/{id}`, `PATCH /quiz/{id}/progress`, `POST /quiz/submit` | Cycle-safe khi AI lỗi, ẩn đáp án trước `COMPLETED`, chống concurrent submit |
+| Conversation & Chat | `POST /conversation/start`, `/{id}/reply`, `/{id}/end`, `GET /conversation`, `CRUD /chat/threads` | Không append nửa turn khi AI lỗi, chống concurrent reply (`409`) |
+| AI Skills & Pronunciation | `POST /writing/grade`, `/dictation/generate`, `/dictation/explain`, `/grammar-qa/ask`, `/tutor/ask`, `/context/analyze`, `/pronunciation/score` | WAV header/PCM/duration hardening (`422`), Azure REST + LLM fallback |
+| Progress & Gamification | `GET /stats/overview`, `GET /stats/weakness`, `GET /streak`, `GET /badges` | SQL aggregate, `GET /streak` thuần read-only (sửa bug trừ freeze), badge idempotent |
+| Notifications & Jobs | `GET /notifications`, `POST/DELETE /notifications/subscribe`, `PATCH /notifications/{id}/read`, `/read-all` | Push SSRF/HTTPS validation, multi-instance idempotent reminders (`V10`) |
+| Admin & Audit | `/admin/overview`, `/admin/users/*`, `/admin/words/*` (+ CSV import/export), `/admin/scenarios/*`, `/admin/audit/*` | `@roleAuthorization.isAdmin`, atomic audit (`MANDATORY`), lock revoke ngay lập tức, CSV formula-injection neutralization |
+
+## Cải tiến so với bản NestJS cũ
+
+1. **AI Runtime Schema Validation**: Mọi output JSON từ LLM đều đi qua `AiSchemaValidator` (Jakarta Bean Validation + domain invariants) thay vì tin tưởng `JSON.parse`.
+2. **Không giữ DB transaction qua AI call**: `TwoPhaseAiWorkflow` fail-fast nếu bị gọi bên trong transaction đang mở; AI lỗi không làm hỏng `quizzedInCycle` hay append nửa turn hội thoại.
+3. **Streak redesign (Activity-driven & Timezone-aware)**: `GET /streak` thuần read-only, không bao giờ trừ `streakFreezes` khi reload trang; streak chỉ cập nhật khi hoàn thành mục tiêu ngày theo `Setting.timeZone`.
+4. **Admin Audit Atomicity & Lock**: Mutation và `AuditLog` nằm trong cùng 1 transaction; khóa user lập tức revoke toàn bộ `refresh_tokens` và chặn request JWT kế tiếp.
+5. **CSV & Push Hardening**: Chống formula injection khi export CSV; chặn HTTP/localhost/private IP cho Web Push endpoint.
+
+## Chạy cục bộ & Kiểm thử
+
+```bash
+# Chạy toàn bộ unit + Testcontainers integration tests (yêu cầu Docker)
+./mvnw test
+
+# Đóng gói JAR
+./mvnw clean package -DskipTests
+
+# Chạy ứng dụng (mặc định profile dev, port 8080)
+./mvnw spring-boot:run
+```
+
+## Docker (Production)
+
+```bash
+docker build -t lexi-backend:latest .
+docker run -p 8080:8080 \
+  -e SPRING_PROFILES_ACTIVE=prod \
+  -e DATABASE_URL=jdbc:postgresql://host.docker.internal:5432/lexi \
+  -e JWT_SECRET=your-at-least-32-byte-secret \
+  -e CORS_ORIGIN=https://your-frontend.example \
+  -e AI_ADAPTER=deepseek \
+  -e AI_API_KEY=your-deepseek-key \
+  lexi-backend:latest
+```
+
+## Biến môi trường chính
+
+| Biến | Mặc định (`dev`) | Ý nghĩa |
+| --- | --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `dev` | `dev`, `test`, hoặc `prod` |
 | `SERVER_PORT` | `8080` | Cổng HTTP |
-| `JWT_SECRET` | `dev-only-secret-change-me` | Giá trị cấu hình khóa JWT; bắt buộc cung cấp ở `prod` |
-| `JWT_ACCESS_EXPIRES` | `15m` | Giá trị cấu hình thời hạn access token, dạng Duration |
-| `JWT_REFRESH_EXPIRES_DAYS` | `30` | Giá trị cấu hình thời hạn refresh token theo ngày, tối thiểu `1` |
-| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/lexi` | URL database dự kiến; bắt buộc cung cấp ở `prod` |
-| `CORS_ORIGIN` | Không được tham chiếu trong profile `dev` | Danh sách origin cho cấu hình `prod`, phân cách bằng dấu phẩy; bắt buộc cung cấp |
-
-Profile `dev` đặt `lexi.cors.allowed-origins` thành `http://localhost:5173`. Profile `test` dùng secret `test-secret-only` và URL `jdbc:postgresql://localhost:5432/lexi_test`.
-
-Ví dụ chọn profile và đổi cổng trên PowerShell:
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE = "dev"
-$env:SERVER_PORT = "8081"
-.\mvnw.cmd spring-boot:run
-```
-
-Trên Linux / macOS:
-
-```bash
-SPRING_PROFILES_ACTIVE=dev SERVER_PORT=8081 sh ./mvnw spring-boot:run
-```
-
-Khi dùng `prod`, cần đặt `JWT_SECRET`, `DATABASE_URL` và `CORS_ORIGIN` trong môi trường chạy. Dùng secret riêng cho môi trường triển khai thay cho giá trị phát triển. Các giá trị này hiện chỉ được đọc và kiểm tra cấu hình như mô tả ở trên.
-
-Dự án chưa cấu hình tự động đọc file `.env`; hãy thiết lập biến môi trường trong terminal, IDE hoặc nền tảng triển khai.
-
-## API và xử lý lỗi
-
-### Kiểm tra trạng thái
-
-| Method | Endpoint | Mục đích |
-| --- | --- | --- |
-| `GET` | `/health` | Kiểm tra API Lexi, trả về `success`, `data.status` và `data.timestamp` |
-| `GET` | `/actuator/health` | Kiểm tra trạng thái qua Spring Boot Actuator, dùng định dạng response của Actuator |
-
-Health check hiện tại phản ánh trạng thái ứng dụng, chưa kiểm tra kết nối database.
-
-### Phản hồi lỗi
-
-Các lỗi được `GlobalExceptionHandler` xử lý có cấu trúc:
-
-```json
-{
-  "success": false,
-  "statusCode": 400,
-  "message": "Malformed JSON request",
-  "error": "Bad Request",
-  "path": "/example",
-  "timestamp": "2026-10-03T00:00:00Z"
-}
-```
-
-`/example` chỉ minh họa trường `path`, không phải endpoint có sẵn.
-
-| Trường hợp | HTTP status | `message` |
-| --- | --- | --- |
-| DTO không thỏa mãn validation | `400` | Mảng thông báo lỗi của các trường |
-| JSON sai cú pháp, sai kiểu hoặc có thuộc tính không được khai báo | `400` | `Malformed JSON request` |
-| Ném `ResourceNotFoundException` | `404` | Thông báo từ exception |
-| Lỗi ngoài dự kiến | `500` | `Internal server error` |
-
-### Request ID và log
-
-Client có thể gửi header `X-Request-ID` dài từ 1 đến 100 ký tự, gồm chữ cái ASCII, chữ số, dấu chấm, gạch dưới hoặc gạch ngang. Nếu header thiếu hoặc không hợp lệ, server tạo UUID mới.
-
-Request ID được trả về qua header `X-Request-ID` và xuất hiện trong log dưới dạng `[requestId=...]`. Mỗi request được ghi lại method, đường dẫn, HTTP status và thời gian xử lý theo mili giây.
-
-## Kiểm thử và đóng gói
-
-### Windows (PowerShell)
-
-```powershell
-# Chạy toàn bộ test
-.\mvnw.cmd test
-
-# Chạy test và tạo JAR
-.\mvnw.cmd clean package
-
-# Chạy JAR đã đóng gói
-java -jar target/lexi-backend-0.0.1-SNAPSHOT.jar
-```
-
-### Linux / macOS
-
-```bash
-sh ./mvnw test
-sh ./mvnw clean package
-java -jar target/lexi-backend-0.0.1-SNAPSHOT.jar
-```
-
-Các test hiện có kiểm tra việc khởi tạo application context, binding cấu hình, health API, validation, định dạng lỗi, bean `Clock` và request ID. Các endpoint `/__test/*` chỉ được khai báo trong bộ test.
-
-## Cấu trúc dự án
-
-```text
-lexi-backend/
-├── .mvn/wrapper/                  # Cấu hình Maven Wrapper
-├── mvnw                          # Wrapper cho Linux / macOS
-├── mvnw.cmd                      # Wrapper cho Windows
-├── pom.xml                       # Dependency và cấu hình build
-└── src/
-    ├── main/
-    │   ├── java/com/lexi/
-    │   │   ├── LexiBackendApplication.java
-    │   │   ├── common/
-    │   │   │   ├── api/           # Kiểu phản hồi thành công
-    │   │   │   ├── error/         # Kiểu phản hồi lỗi và exception handler
-    │   │   │   ├── time/          # Clock dùng UTC
-    │   │   │   └── web/           # Filter request ID và log HTTP
-    │   │   ├── config/            # Properties cho security, CORS, database
-    │   │   └── health/            # Health controller và response
-    │   └── resources/            # Cấu hình chung và các profile
-    └── test/java/com/lexi/        # Các bài kiểm thử
-```
+| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/lexi` | JDBC URL PostgreSQL |
+| `JWT_SECRET` | dev secret | Khóa HS256 (tối thiểu 32 bytes, bắt buộc ở `prod`) |
+| `CORS_ORIGIN` | `http://localhost:3001` | Danh sách origin cho phép |
+| `AI_ADAPTER` | `fake` (`prod`: `deepseek`) | `fake` hoặc `deepseek` |
+| `AI_API_KEY` | `fake-dev-key` | API key DeepSeek |
+| `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | *(trống)* | Bật Azure Speech Pronunciation Assessment |
+| `REMINDERS_ENABLED` | `false` | Bật scheduler nhắc học tự động mỗi phút |
+| `REMINDER_BACKFILL_MINUTES` | `30` | Cửa sổ bù lịch nhắc sau downtime |
