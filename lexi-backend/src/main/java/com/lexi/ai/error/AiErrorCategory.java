@@ -1,0 +1,14 @@
+package com.lexi.ai.error;
+
+public enum AiErrorCategory {
+  CONFIGURATION,
+  RATE_LIMIT,
+  CLIENT_ERROR,
+  SERVER_ERROR,
+  TIMEOUT,
+  CONTENT_FILTERED,
+  EMPTY_RESPONSE,
+  MALFORMED_RESPONSE,
+  SCHEMA_VIOLATION,
+  NETWORK
+}

@@ -15,3 +15,9 @@ lexi:
 
   database:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/lexi}
+
+  ai:
+    adapter: ${AI_ADAPTER:fake}
+    api-key: ${AI_API_KEY:fake-dev-key}
+    base-url: ${AI_BASE_URL:https://api.deepseek.com}
+    model: ${AI_MODEL:deepseek-chat}
