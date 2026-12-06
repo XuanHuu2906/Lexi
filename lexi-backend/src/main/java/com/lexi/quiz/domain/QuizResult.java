@@ -72,11 +72,44 @@ public class QuizResult {
         return id;
     }
 
+    public int getScore() {
+        return score;
+    }
+
+    public int getTotal() {
+        return total;
+    }
+
     public JsonNode getQuestions() {
         return questions;
     }
 
     public QuizStatus getStatus() {
         return status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
+    }
+
+    public void updateProgress(JsonNode updatedQuestions) {
+        if (this.status == QuizStatus.COMPLETED) {
+            throw new IllegalStateException("Quiz already submitted");
+        }
+        this.questions = updatedQuestions;
+    }
+
+    public void complete(int finalScore, JsonNode updatedQuestions, LocalDateTime completedAt) {
+        if (this.status == QuizStatus.COMPLETED) {
+            throw new IllegalStateException("Quiz already submitted");
+        }
+        this.score = finalScore;
+        this.status = QuizStatus.COMPLETED;
+        this.questions = updatedQuestions;
+        this.completedAt = completedAt;
     }
 }
