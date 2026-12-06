@@ -116,6 +116,18 @@ public class AuditLog {
         return target;
     }
 
+    public String getReason() {
+        return reason;
+    }
+
+    public String getBefore() {
+        return before;
+    }
+
+    public String getAfter() {
+        return after;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }

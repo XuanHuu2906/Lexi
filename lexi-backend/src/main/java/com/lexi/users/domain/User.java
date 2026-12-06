@@ -133,6 +133,26 @@ public class User {
     return disabledAt;
   }
 
+  public String getDisabledReason() {
+    return disabledReason;
+  }
+
+  public LocalDateTime getLastActiveAt() {
+    return lastActiveAt;
+  }
+
+  public void lockAccount(String reason, LocalDateTime now) {
+    this.disabledAt = now;
+    this.disabledReason = reason;
+    this.updatedAt = now;
+  }
+
+  public void unlockAccount(LocalDateTime now) {
+    this.disabledAt = null;
+    this.disabledReason = null;
+    this.updatedAt = now;
+  }
+
   public boolean isEmailVerified() {
     return emailVerified;
   }

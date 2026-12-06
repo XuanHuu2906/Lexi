@@ -80,12 +80,55 @@ public class ConversationScenario {
         return name;
     }
 
+    public String getDescription() {
+        return description;
+    }
+
+    public String getRoleHint() {
+        return roleHint;
+    }
+
     public ScenarioDifficulty getDifficulty() {
         return difficulty;
     }
 
     public boolean isEnabled() {
         return enabled;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setEnabled(boolean enabled, LocalDateTime now) {
+        this.enabled = enabled;
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
+    public void updateDetails(
+            String name,
+            String description,
+            String roleHint,
+            ScenarioDifficulty difficulty,
+            LocalDateTime now
+    ) {
+        if (name != null) {
+            this.name = name.trim();
+        }
+        if (description != null) {
+            this.description = description.trim();
+        }
+        if (roleHint != null) {
+            this.roleHint = roleHint.trim();
+        }
+        if (difficulty != null) {
+            this.difficulty = difficulty;
+        }
+        this.updatedAt = Objects.requireNonNull(now);
     }
 
     public void toggleEnabled(LocalDateTime now) {
