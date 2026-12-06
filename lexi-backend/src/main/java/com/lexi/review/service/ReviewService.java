@@ -2,6 +2,7 @@
 package com.lexi.review.service;
 
 import com.lexi.common.error.ResourceNotFoundException;
+import com.lexi.progress.service.LearningActivityService;
 import com.lexi.review.domain.ReviewLog;
 import com.lexi.review.domain.SrsData;
 import com.lexi.review.dto.ReviewAnswerRequest;
@@ -25,16 +26,19 @@ public class ReviewService {
   private final SrsDataRepository srsDataRepository;
   private final ReviewLogRepository reviewLogRepository;
   private final ReviewSchedulingService schedulingService;
+  private final LearningActivityService learningActivityService;
 
   public ReviewService(
       WordRepository wordRepository,
       SrsDataRepository srsDataRepository,
       ReviewLogRepository reviewLogRepository,
-      ReviewSchedulingService schedulingService) {
+      ReviewSchedulingService schedulingService,
+      LearningActivityService learningActivityService) {
     this.wordRepository = wordRepository;
     this.srsDataRepository = srsDataRepository;
     this.reviewLogRepository = reviewLogRepository;
     this.schedulingService = schedulingService;
+    this.learningActivityService = learningActivityService;
   }
 
   @Transactional
@@ -87,7 +91,10 @@ public class ReviewService {
 
     reviewLogRepository.saveAndFlush(reviewLog);
 
-    // 7. Trả kết quả.
+    // 7. Activity-driven streak update (timezone-aware).
+    learningActivityService.onReviewCompleted(userId);
+
+    // 8. Trả kết quả.
     return new ReviewAnswerResponse(
         ReviewAnswerSrsDataResponse.from(srs),
         status,

@@ -83,4 +83,16 @@ public class Streak {
     public LocalDateTime getLastActiveDate() {
         return lastActiveDate;
     }
+
+    public void applyUpdate(
+            int currentStreak,
+            int longestStreak,
+            int streakFreezes,
+            LocalDateTime lastActiveDate
+    ) {
+        this.currentStreak = currentStreak;
+        this.longestStreak = longestStreak;
+        this.streakFreezes = streakFreezes;
+        this.lastActiveDate = lastActiveDate;
+    }
 }
