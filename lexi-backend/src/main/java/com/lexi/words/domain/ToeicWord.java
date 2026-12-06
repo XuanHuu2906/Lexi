@@ -100,6 +100,48 @@ public class ToeicWord {
         return group;
     }
 
+    public String getPos() {
+        return pos;
+    }
+
+    public String getIpa() {
+        return ipa;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void updateDetails(
+            String rawWord,
+            String newMeaning,
+            String newGroup,
+            boolean updateWord,
+            boolean updateMeaning,
+            boolean updateGroup,
+            LocalDateTime now
+    ) {
+        if (updateWord) {
+            String normalized = normalizeTerm(rawWord);
+            if (normalized.isBlank()) {
+                throw new IllegalArgumentException("TOEIC term must not be blank");
+            }
+            this.term = normalized;
+            this.display = rawWord.strip();
+        }
+        if (updateMeaning) {
+            this.meaning = newMeaning;
+        }
+        if (updateGroup) {
+            this.group = newGroup;
+        }
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
     public void changeMeaning(
             String newMeaning,
             LocalDateTime now
